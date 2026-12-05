@@ -25,6 +25,7 @@
 #include <chrono>
 #include <gst/gst.h>
 #include <gtest/gtest.h>
+#include <thread>
 
 using testing::_;
 using testing::ByMove;
@@ -498,6 +499,43 @@ TEST_F(OpenCdmSessionTests, ShouldWaitForPendingChallengeBeforeNewRequest)
     const auto kElapsed{std::chrono::steady_clock::now() - kStart};
     EXPECT_EQ(challengeDataSize, kBytes1.size());
     EXPECT_GE(kElapsed, std::chrono::milliseconds{250});
+    teardownSut();
+}
+
+TEST_F(OpenCdmSessionTests, ShouldStopWaitingWhenPendingChallengeArrives)
+{
+    uint32_t challengeDataSize{0};
+    createSut();
+    initializeSut();
+    EXPECT_CALL(*m_cdmBackendMock, generateRequest(kKeySessionId, kRialtoInitDataType, kBytes1, kLdlState))
+        .WillOnce(Return(true));
+    EXPECT_CALL(*m_cdmBackendMock, getCdmKeySessionId(kKeySessionId, _)).WillOnce(Return(false));
+    EXPECT_TRUE(m_sut->generateRequest(kInitDataType, kBytes1, kBytes2));
+
+    EXPECT_CALL(OcdmSessionsCallbacksMock::instance(),
+                processChallengeCallback(m_sut.get(), &m_userData, kUrl.c_str(), kBytes1.data(), kBytes1.size()))
+        .Times(2);
+    EXPECT_CALL(*m_cdmBackendMock, generateRequest(kKeySessionId, kRialtoInitDataType, kBytes1,
+                                                   firebolt::rialto::LimitedDurationLicense::DISABLED))
+        .WillOnce(Invoke(
+            [&](int32_t, firebolt::rialto::InitDataType, const std::vector<uint8_t> &,
+                firebolt::rialto::LimitedDurationLicense)
+            {
+                m_sut->onLicenseRequest(kKeySessionId, kBytes1, kUrl);
+                return true;
+            }));
+    std::thread previousChallengeThread(
+        [&]()
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds{50});
+            m_sut->onLicenseRequest(kKeySessionId, kBytes1, kUrl);
+        });
+    const auto kStart{std::chrono::steady_clock::now()};
+    EXPECT_TRUE(m_sut->getChallengeDataSize(challengeDataSize, kIsLdl));
+    const auto kElapsed{std::chrono::steady_clock::now() - kStart};
+    previousChallengeThread.join();
+    EXPECT_EQ(challengeDataSize, kBytes1.size());
+    EXPECT_LT(kElapsed, std::chrono::milliseconds{250});
     teardownSut();
 }
 

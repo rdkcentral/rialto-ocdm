@@ -361,7 +361,7 @@ bool OpenCDMSessionPrivate::closeSession()
             m_log << info << "Successfully closed the session";
             m_messageDispatcherSubscription.reset();
             m_challengeData.clear();
-            m_isChallengeRequestPending = false;
+            setChallengeRequestPending(false);
             m_keyStatuses.clear();
             return true;
         }

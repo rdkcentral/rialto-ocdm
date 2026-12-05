@@ -22,6 +22,7 @@
 #include "OcdmSessionsCallbacksMock.h"
 #include "OpenCDMSessionPrivate.h"
 #include "RialtoGStreamerEMEProtectionMetadata.h"
+#include <chrono>
 #include <gst/gst.h>
 #include <gtest/gtest.h>
 
@@ -424,6 +425,79 @@ TEST_F(OpenCdmSessionTests, ShouldGetChallengeDataSize)
             }));
     EXPECT_TRUE(m_sut->getChallengeDataSize(challengeDataSize, kIsLdl));
     EXPECT_EQ(challengeDataSize, kBytes1.size());
+    teardownSut();
+}
+
+TEST_F(OpenCdmSessionTests, ShouldNotWaitForPreviousChallengeOnFirstRequest)
+{
+    uint32_t challengeDataSize{0};
+    createSut();
+    initializeSut();
+    EXPECT_CALL(*m_cdmBackendMock, generateRequest(kKeySessionId, kRialtoInitDataType, kBytes1,
+                                                   firebolt::rialto::LimitedDurationLicense::DISABLED))
+        .WillOnce(Invoke(
+            [&](int32_t, firebolt::rialto::InitDataType, const std::vector<uint8_t> &,
+                firebolt::rialto::LimitedDurationLicense)
+            {
+                requestLicense();
+                return true;
+            }));
+    const auto kStart{std::chrono::steady_clock::now()};
+    EXPECT_TRUE(m_sut->getChallengeDataSize(challengeDataSize, kIsLdl));
+    const auto kElapsed{std::chrono::steady_clock::now() - kStart};
+    EXPECT_EQ(challengeDataSize, kBytes1.size());
+    EXPECT_LT(kElapsed, std::chrono::milliseconds{200});
+    teardownSut();
+}
+
+TEST_F(OpenCdmSessionTests, ShouldNotWaitForPreviousChallengeWhenAlreadyReceived)
+{
+    uint32_t challengeDataSize{0};
+    createSut();
+    initializeSut();
+    EXPECT_CALL(*m_cdmBackendMock, generateRequest(kKeySessionId, kRialtoInitDataType, kBytes1,
+                                                   firebolt::rialto::LimitedDurationLicense::DISABLED))
+        .Times(2)
+        .WillRepeatedly(Invoke(
+            [&](int32_t, firebolt::rialto::InitDataType, const std::vector<uint8_t> &,
+                firebolt::rialto::LimitedDurationLicense)
+            {
+                requestLicense();
+                return true;
+            }));
+    EXPECT_TRUE(m_sut->getChallengeDataSize(challengeDataSize, kIsLdl));
+    const auto kStart{std::chrono::steady_clock::now()};
+    EXPECT_TRUE(m_sut->getChallengeDataSize(challengeDataSize, kIsLdl));
+    const auto kElapsed{std::chrono::steady_clock::now() - kStart};
+    EXPECT_EQ(challengeDataSize, kBytes1.size());
+    EXPECT_LT(kElapsed, std::chrono::milliseconds{200});
+    teardownSut();
+}
+
+TEST_F(OpenCdmSessionTests, ShouldWaitForPendingChallengeBeforeNewRequest)
+{
+    uint32_t challengeDataSize{0};
+    createSut();
+    initializeSut();
+    EXPECT_CALL(*m_cdmBackendMock, generateRequest(kKeySessionId, kRialtoInitDataType, kBytes1, kLdlState))
+        .WillOnce(Return(true));
+    EXPECT_CALL(*m_cdmBackendMock, getCdmKeySessionId(kKeySessionId, _)).WillOnce(Return(false));
+    EXPECT_TRUE(m_sut->generateRequest(kInitDataType, kBytes1, kBytes2));
+
+    EXPECT_CALL(*m_cdmBackendMock, generateRequest(kKeySessionId, kRialtoInitDataType, kBytes1,
+                                                   firebolt::rialto::LimitedDurationLicense::DISABLED))
+        .WillOnce(Invoke(
+            [&](int32_t, firebolt::rialto::InitDataType, const std::vector<uint8_t> &,
+                firebolt::rialto::LimitedDurationLicense)
+            {
+                requestLicense();
+                return true;
+            }));
+    const auto kStart{std::chrono::steady_clock::now()};
+    EXPECT_TRUE(m_sut->getChallengeDataSize(challengeDataSize, kIsLdl));
+    const auto kElapsed{std::chrono::steady_clock::now() - kStart};
+    EXPECT_EQ(challengeDataSize, kBytes1.size());
+    EXPECT_GE(kElapsed, std::chrono::milliseconds{250});
     teardownSut();
 }
 

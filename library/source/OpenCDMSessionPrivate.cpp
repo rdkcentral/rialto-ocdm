@@ -68,7 +68,8 @@ OpenCDMSessionPrivate::OpenCDMSessionPrivate(const std::shared_ptr<ICdmBackend> 
     : m_log{"OpenCDMSessionPrivate"}, m_context(context), m_cdmBackend(cdm), m_messageDispatcher(messageDispatcher),
       m_rialtoSessionId(firebolt::rialto::kInvalidSessionId), m_callbacks(callbacks),
       m_sessionType(getRialtoSessionType(sessionType)), m_initDataType(getRialtoInitDataType(initDataType)),
-      m_initData(initData), m_isInitialized{false}, m_currentAppState{firebolt::rialto::ApplicationState::RUNNING}
+      m_initData(initData), m_isInitialized{false}, m_isChallengeRequestPending{false},
+      m_currentAppState{firebolt::rialto::ApplicationState::RUNNING}
 {
     m_log << debug << "constructed: " << static_cast<void *>(this);
 }
@@ -125,6 +126,7 @@ bool OpenCDMSessionPrivate::generateRequest(const std::string &initDataType, con
 
     if ((dataType != firebolt::rialto::InitDataType::UNKNOWN) && (-1 != m_rialtoSessionId))
     {
+        setChallengeRequestPending(true);
         if (m_cdmBackend->generateRequest(m_rialtoSessionId, dataType, initData,
                                           firebolt::rialto::LimitedDurationLicense::NOT_SPECIFIED))
         {
@@ -134,6 +136,7 @@ bool OpenCDMSessionPrivate::generateRequest(const std::string &initDataType, con
         }
         else
         {
+            setChallengeRequestPending(false);
             m_log << error << "Failed to request for the session. Got drm error " << getLastDrmError();
         }
     }
@@ -207,9 +210,11 @@ bool OpenCDMSessionPrivate::getChallengeDataSize(uint32_t &size, bool isLdl)
     // Challenge will be reinitialized. Clear any previous data.
     {
         std::unique_lock<std::mutex> lock{m_mutex};
-        // Wait for previous challenge to be received before clearing it.
-        m_challengeCv.wait_for(lock, std::chrono::milliseconds{250}, [this]() { return !m_challengeData.empty(); });
+        // Wait for a previously requested challenge to be received before clearing it.
+        // Skip the wait when no request is outstanding, e.g. on the first request of a session.
+        m_challengeCv.wait_for(lock, std::chrono::milliseconds{250}, [this]() { return !m_isChallengeRequestPending; });
         m_challengeData.clear();
+        m_isChallengeRequestPending = true;
     }
 
     if ((m_initDataType != firebolt::rialto::InitDataType::UNKNOWN) && (-1 != m_rialtoSessionId))
@@ -223,12 +228,14 @@ bool OpenCDMSessionPrivate::getChallengeDataSize(uint32_t &size, bool isLdl)
         }
         else
         {
+            setChallengeRequestPending(false);
             m_log << error << "Failed to request for the session. Got drm error " << getLastDrmError();
             return false;
         }
     }
     else
     {
+        setChallengeRequestPending(false);
         return false;
     }
     std::unique_lock<std::mutex> lock{m_mutex};
@@ -354,6 +361,7 @@ bool OpenCDMSessionPrivate::closeSession()
             m_log << info << "Successfully closed the session";
             m_messageDispatcherSubscription.reset();
             m_challengeData.clear();
+            m_isChallengeRequestPending = false;
             m_keyStatuses.clear();
             return true;
         }
@@ -502,6 +510,7 @@ void OpenCDMSessionPrivate::notifyApplicationState(firebolt::rialto::Application
             m_currentAppState = state;
             m_rialtoSessionId = firebolt::rialto::kInvalidSessionId;
             m_challengeData.clear();
+            m_isChallengeRequestPending = false;
             for (auto &[key, status] : m_keyStatuses)
             {
                 keysToNotify.push_back(key);
@@ -538,7 +547,14 @@ void OpenCDMSessionPrivate::updateChallenge(const std::vector<unsigned char> &ch
 {
     std::unique_lock<std::mutex> lock{m_mutex};
     m_challengeData = challenge;
-    m_challengeCv.notify_one();
+    m_isChallengeRequestPending = false;
+    m_challengeCv.notify_all();
+}
+
+void OpenCDMSessionPrivate::setChallengeRequestPending(bool isPending)
+{
+    std::unique_lock<std::mutex> lock{m_mutex};
+    m_isChallengeRequestPending = isPending;
 }
 
 void OpenCDMSessionPrivate::onKeyStatusesChanged(int32_t keySessionId,

@@ -80,6 +80,7 @@ public:
 private:
     void initializeCdmKeySessionId();
     void updateChallenge(const std::vector<unsigned char> &challenge);
+    void setChallengeRequestPending(bool isPending);
     void releaseSession();
 
 private:
@@ -98,6 +99,7 @@ private:
     std::vector<uint8_t> m_initData;
     bool m_isInitialized;
     std::vector<uint8_t> m_challengeData;
+    bool m_isChallengeRequestPending;
     std::vector<uint8_t> m_playreadyKeyId;
     std::vector<uint8_t> m_queuedDrmHeader;
     std::map<std::vector<unsigned char>, firebolt::rialto::KeyStatus> m_keyStatuses;

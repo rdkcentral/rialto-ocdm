@@ -154,6 +154,8 @@ bool OpenCDMSessionPrivate::loadSession()
 
     if (-1 != m_rialtoSessionId)
     {
+        // Restoring a persistent license may produce a challenge; treat it like an outstanding request.
+        setChallengeRequestPending(true);
         if (m_cdmBackend->loadSession(m_rialtoSessionId, m_cdmKeySessionId))
         {
             m_log << info << "Successfully loaded the session";
@@ -161,6 +163,7 @@ bool OpenCDMSessionPrivate::loadSession()
         }
         else
         {
+            setChallengeRequestPending(false);
             m_log << error << "Failed to load the session. Got drm error " << getLastDrmError();
         }
     }

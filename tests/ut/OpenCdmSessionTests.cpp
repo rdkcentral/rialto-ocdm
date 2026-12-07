@@ -31,6 +31,7 @@ using testing::DoAll;
 using testing::Invoke;
 using testing::Return;
 using testing::SetArgReferee;
+using testing::StrEq;
 using testing::StrictMock;
 
 namespace
@@ -679,6 +680,16 @@ TEST_F(OpenCdmSessionTests, ShouldProcessLicenseRenewal)
     EXPECT_CALL(OcdmSessionsCallbacksMock::instance(),
                 processChallengeCallback(m_sut.get(), &m_userData, kUrl.c_str(), kBytes1.data(), kBytes1.size()));
     m_sut->onLicenseRenewal(kKeySessionId, kBytes1, kUrl);
+    teardownSut();
+}
+
+TEST_F(OpenCdmSessionTests, ShouldProcessLicenseRenewalWithoutUrl)
+{
+    createSut();
+    initializeSut();
+    EXPECT_CALL(OcdmSessionsCallbacksMock::instance(),
+                processChallengeCallback(m_sut.get(), &m_userData, StrEq(""), kBytes1.data(), kBytes1.size()));
+    m_sut->onLicenseRenewal(kKeySessionId, kBytes1);
     teardownSut();
 }
 

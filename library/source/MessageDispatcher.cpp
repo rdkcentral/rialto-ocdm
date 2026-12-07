@@ -58,6 +58,11 @@ void MessageDispatcher::onLicenseRequest(int32_t keySessionId, const std::vector
     }
 }
 
+void MessageDispatcher::onLicenseRenewal(int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage)
+{
+    onLicenseRenewal(keySessionId, licenseRenewalMessage, std::string{});
+}
+
 void MessageDispatcher::onLicenseRenewal(int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage,
                                          const std::string &url)
 {

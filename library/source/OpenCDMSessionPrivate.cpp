@@ -463,6 +463,11 @@ void OpenCDMSessionPrivate::onLicenseRequest(int32_t keySessionId,
     }
 }
 
+void OpenCDMSessionPrivate::onLicenseRenewal(int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage)
+{
+    onLicenseRenewal(keySessionId, licenseRenewalMessage, std::string{});
+}
+
 void OpenCDMSessionPrivate::onLicenseRenewal(int32_t keySessionId,
                                              const std::vector<unsigned char> &licenseRenewalMessage,
                                              const std::string &url)

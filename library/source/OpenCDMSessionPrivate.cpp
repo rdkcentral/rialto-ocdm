@@ -465,13 +465,20 @@ void OpenCDMSessionPrivate::onLicenseRequest(int32_t keySessionId,
 
 void OpenCDMSessionPrivate::onLicenseRenewal(int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage)
 {
+    onLicenseRenewal(keySessionId, licenseRenewalMessage, std::string{});
+}
+
+void OpenCDMSessionPrivate::onLicenseRenewal(int32_t keySessionId,
+                                             const std::vector<unsigned char> &licenseRenewalMessage,
+                                             const std::string &url)
+{
     if (keySessionId == m_rialtoSessionId)
     {
         updateChallenge(licenseRenewalMessage);
 
         if ((m_callbacks) && (m_callbacks->process_challenge_callback))
         {
-            m_callbacks->process_challenge_callback(this, m_context, "" /*URL*/, licenseRenewalMessage.data(),
+            m_callbacks->process_challenge_callback(this, m_context, url.c_str(), licenseRenewalMessage.data(),
                                                     licenseRenewalMessage.size());
         }
     }

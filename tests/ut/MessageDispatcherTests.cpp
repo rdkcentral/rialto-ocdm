@@ -50,7 +50,15 @@ TEST_F(MessageDispatcherTests, shouldForwardLicenseRequest)
 TEST_F(MessageDispatcherTests, shouldForwardLicenseRenewal)
 {
     auto client{m_sut.subscribe(&m_clientMock)};
-    EXPECT_CALL(m_clientMock, onLicenseRenewal(kKeySessionId, kMessage));
+    EXPECT_CALL(m_clientMock, onLicenseRenewal(kKeySessionId, kMessage, kUrl));
+    m_sut.onLicenseRenewal(kKeySessionId, kMessage, kUrl);
+    client.reset();
+}
+
+TEST_F(MessageDispatcherTests, shouldForwardLicenseRenewalWithoutUrlAsEmptyUrl)
+{
+    auto client{m_sut.subscribe(&m_clientMock)};
+    EXPECT_CALL(m_clientMock, onLicenseRenewal(kKeySessionId, kMessage, std::string{}));
     m_sut.onLicenseRenewal(kKeySessionId, kMessage);
     client.reset();
 }
@@ -74,7 +82,7 @@ TEST_F(MessageDispatcherTests, shouldForwardKeyStatusChange)
 TEST_F(MessageDispatcherTests, shouldNotForwardMessagesWhenNoClientIsCreated)
 {
     m_sut.onLicenseRequest(kKeySessionId, kMessage, kUrl);
-    m_sut.onLicenseRenewal(kKeySessionId, kMessage);
+    m_sut.onLicenseRenewal(kKeySessionId, kMessage, kUrl);
     m_sut.onKeyStatusesChanged(kKeySessionId, kKeyStatusVec);
 }
 
@@ -83,7 +91,7 @@ TEST_F(MessageDispatcherTests, shouldNotForwardMessagesWhenClientIsRemoved)
     auto client{m_sut.subscribe(&m_clientMock)};
     client.reset();
     m_sut.onLicenseRequest(kKeySessionId, kMessage, kUrl);
-    m_sut.onLicenseRenewal(kKeySessionId, kMessage);
+    m_sut.onLicenseRenewal(kKeySessionId, kMessage, kUrl);
     m_sut.onKeyStatusesChanged(kKeySessionId, kKeyStatusVec);
 }
 

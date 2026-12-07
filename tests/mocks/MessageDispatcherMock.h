@@ -40,6 +40,9 @@ public:
                 (override));
     MOCK_METHOD(void, onLicenseRenewal, (int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage),
                 (override));
+    MOCK_METHOD(void, onLicenseRenewal,
+                (int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage, const std::string &url),
+                (override));
     MOCK_METHOD(void, onKeyStatusesChanged,
                 (int32_t keySessionId, const firebolt::rialto::KeyStatusVector &keyStatuses), (override));
     MOCK_METHOD(void, onLicenseRelease,

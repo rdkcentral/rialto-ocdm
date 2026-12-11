@@ -33,8 +33,6 @@ public:
     MOCK_METHOD(void, onLicenseRequest,
                 (int32_t keySessionId, const std::vector<unsigned char> &licenseRequestMessage, const std::string &url),
                 (override));
-    MOCK_METHOD(void, onLicenseRenewal, (int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage),
-                (override));
     MOCK_METHOD(void, onLicenseRenewal,
                 (int32_t keySessionId, const std::vector<unsigned char> &licenseRenewalMessage, const std::string &url),
                 (override));

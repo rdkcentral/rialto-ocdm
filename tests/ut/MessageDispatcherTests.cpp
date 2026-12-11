@@ -55,14 +55,6 @@ TEST_F(MessageDispatcherTests, shouldForwardLicenseRenewal)
     client.reset();
 }
 
-TEST_F(MessageDispatcherTests, shouldForwardLicenseRenewalWithoutUrlAsEmptyUrl)
-{
-    auto client{m_sut.subscribe(&m_clientMock)};
-    EXPECT_CALL(m_clientMock, onLicenseRenewal(kKeySessionId, kMessage, std::string{}));
-    m_sut.onLicenseRenewal(kKeySessionId, kMessage);
-    client.reset();
-}
-
 TEST_F(MessageDispatcherTests, shouldForwardLicenseRelease)
 {
     auto client{m_sut.subscribe(&m_clientMock)};

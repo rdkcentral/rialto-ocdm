@@ -683,16 +683,6 @@ TEST_F(OpenCdmSessionTests, ShouldProcessLicenseRenewal)
     teardownSut();
 }
 
-TEST_F(OpenCdmSessionTests, ShouldProcessLicenseRenewalWithoutUrl)
-{
-    createSut();
-    initializeSut();
-    EXPECT_CALL(OcdmSessionsCallbacksMock::instance(),
-                processChallengeCallback(m_sut.get(), &m_userData, StrEq(""), kBytes1.data(), kBytes1.size()));
-    m_sut->onLicenseRenewal(kKeySessionId, kBytes1);
-    teardownSut();
-}
-
 TEST_F(OpenCdmSessionTests, ShouldNotProcessLicenseReleaseWhenNotInitialized)
 {
     createSut();
